@@ -63,10 +63,23 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
           node node_modules/electron/install.js
           if ($LASTEXITCODE -ne 0) { throw 'Electron installation failed' }
-          node node_modules/@vscode/ripgrep/lib/postinstall.js
-          if ($LASTEXITCODE -ne 0) { throw 'ripgrep installation failed' }
           node node_modules/node-pty/scripts/prebuild.js
           if ($LASTEXITCODE -ne 0) { throw 'node-pty Windows prebuild installation failed' }
+
+      - name: Install ripgrep Windows runtime
+        run: |
+          # Match @vscode/ripgrep 1.15.6. Its postinstall uses Windows PowerShell's Expand-Archive.
+          $ripgrepVersion = 'v13.0.0-10'
+          $archiveName = "ripgrep-$ripgrepVersion-x86_64-pc-windows-msvc.zip"
+          $archive = Join-Path $env:RUNNER_TEMP $archiveName
+          $bin = 'node_modules/@vscode/ripgrep/bin'
+          curl.exe --fail --location --retry 3 --output $archive "https://github.com/microsoft/ripgrep-prebuilt/releases/download/$ripgrepVersion/$archiveName"
+          if ($LASTEXITCODE -ne 0) { throw 'ripgrep download failed' }
+          New-Item -ItemType Directory -Path $bin -Force | Out-Null
+          tar.exe -xf $archive -C $bin
+          if ($LASTEXITCODE -ne 0) { throw 'ripgrep extraction failed' }
+          & (Join-Path $bin 'rg.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw 'ripgrep runtime verification failed' }
 
       - name: Download bundled converters
         run: |
