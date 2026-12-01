@@ -2,6 +2,8 @@ const mocks = vi.hoisted(() => ({
   forkRelease: false,
   autoUpdater: {
     autoDownload: true,
+    autoInstallOnAppQuit: true,
+    autoRunAppAfterInstall: true,
     checkForUpdates: vi.fn(),
     downloadUpdate: vi.fn(),
     logger: undefined as any,
@@ -16,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   dialogShowMessageBox: vi.fn(),
   exit: vi.fn(),
   getAppPath: vi.fn(),
+  prepareUpdateInstall: vi.fn(),
   getLocale: vi.fn(),
   getPath: vi.fn(),
   getVersion: vi.fn(),
@@ -127,6 +130,7 @@ vi.mock('../config', () => ({
 }))
 
 vi.mock('../action', () => ({
+  getAction: () => mocks.prepareUpdateInstall,
   registerAction: (...args: any[]) => mocks.registerAction(...args),
 }))
 
@@ -141,6 +145,7 @@ async function flushReady () {
 }
 
 describe('main updater module', () => {
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.forkRelease = false
@@ -149,6 +154,9 @@ describe('main updater module', () => {
     mocks.checkHandlers = {}
     mocks.progressHandlers = {}
     mocks.autoUpdater.autoDownload = true
+    mocks.autoUpdater.autoInstallOnAppQuit = true
+    mocks.autoUpdater.autoRunAppAfterInstall = true
+    mocks.prepareUpdateInstall.mockResolvedValue(true)
     delete (process as any).mas
     mocks.autoUpdater.on.mockImplementation((event: string, handler: Function) => {
       mocks.onHandlers[event] = handler
@@ -169,8 +177,32 @@ describe('main updater module', () => {
   })
 
   afterEach(() => {
+    Object.defineProperty(process, 'platform', platform)
     vi.useRealTimers()
     delete (process as any).mas
+  })
+
+  test('Windows fork opens a visible installer only after confirmation and a safe quit check', async () => {
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    mocks.forkRelease = true
+    await loadUpdater()
+    await flushReady()
+    expect(mocks.autoUpdater.autoInstallOnAppQuit).toBe(false)
+    expect(mocks.autoUpdater.autoRunAppAfterInstall).toBe(false)
+
+    mocks.dialogShowMessageBox.mockResolvedValueOnce({ response: 1 })
+    await mocks.onHandlers['update-downloaded']()
+    expect(mocks.prepareUpdateInstall).not.toHaveBeenCalled()
+
+    mocks.dialogShowMessageBox.mockResolvedValueOnce({ response: 0 })
+    mocks.prepareUpdateInstall.mockResolvedValueOnce(false)
+    await mocks.onHandlers['update-downloaded']()
+    expect(mocks.autoUpdater.quitAndInstall).not.toHaveBeenCalled()
+
+    mocks.dialogShowMessageBox.mockResolvedValueOnce({ response: 0 })
+    await mocks.onHandlers['update-downloaded']()
+    expect(mocks.autoUpdater.quitAndInstall).toHaveBeenCalledWith(false)
+    expect(mocks.exit).not.toHaveBeenCalled()
   })
 
   test('initializes autoUpdater after app readiness and registers change-source action', async () => {

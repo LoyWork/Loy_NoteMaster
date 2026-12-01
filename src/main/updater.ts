@@ -11,7 +11,7 @@ import { HOMEPAGE_URL } from '../share/misc'
 import store from './storage'
 import { GITHUB_URL } from './constant'
 import { $t } from './i18n'
-import { registerAction } from './action'
+import { getAction, registerAction } from './action'
 import config from './config'
 import { forkRelease, forkRepository, forkReleaseUrl } from './fork-release'
 
@@ -21,6 +21,7 @@ logger.transports.file.level = 'info'
 autoUpdater.logger = logger
 
 let progressBar: any = null
+let installingUpdate = false
 
 const isAppx = app.getAppPath().indexOf('\\WindowsApps\\') > -1
 let disabled = isAppx || (process as any).mas
@@ -104,6 +105,12 @@ const init = (call?: () => void) => {
     ? { provider: 'github', ...forkRepository }
     : { provider: 'custom', owner: 'purocean', repo: 'yn', updateProvider: UpdateProvider as any })
   autoUpdater.autoDownload = false
+  const useWindowsInstallWizard = forkRelease && process.platform === 'win32'
+  if (useWindowsInstallWizard) {
+    autoUpdater.autoInstallOnAppQuit = false
+    autoUpdater.autoRunAppAfterInstall = false
+    autoUpdater.disableWebInstaller = true
+  }
 
   autoUpdater.on('update-available', async info => {
     const { response } = await dialog.showMessageBox({
@@ -163,6 +170,14 @@ const init = (call?: () => void) => {
   })
 
   autoUpdater.on('error', e => {
+    if (installingUpdate) {
+      installingUpdate = false
+      dialog.showMessageBox({
+        type: 'error',
+        title: $t('app.updater.failed-dialog.title'),
+        message: e.message,
+      })
+    }
     try {
       progressBar && (progressBar.detail = $t('app.updater.progress-bar.failed', e.toString()))
     } catch (error) {
@@ -177,10 +192,12 @@ const init = (call?: () => void) => {
     }
   })
 
-  autoUpdater.on('update-downloaded', () => {
+  autoUpdater.on('update-downloaded', async () => {
     progressBar && progressBar.close()
+    progressBar = null
+    if (installingUpdate) return
 
-    dialog.showMessageBox({
+    const result = await dialog.showMessageBox({
       cancelId: 999,
       type: 'question',
       title: $t('app.updater.install-dialog.title'),
@@ -190,14 +207,32 @@ const init = (call?: () => void) => {
         $t('app.updater.install-dialog.buttons.delay')
       ],
       defaultId: 0,
-    }).then(result => {
-      if (result.response === 0) {
-        setTimeout(() => {
-          autoUpdater.quitAndInstall()
-          call?.()
-        }, 500)
-      }
     })
+    if (result.response !== 0 || installingUpdate) return
+
+    if (useWindowsInstallWizard) {
+      installingUpdate = true
+      try {
+        if (!await getAction('prepare-update-install')()) {
+          installingUpdate = false
+          return
+        }
+        // Show the NSIS installer window and let it use the existing install directory.
+        autoUpdater.quitAndInstall(false)
+      } catch (error) {
+        installingUpdate = false
+        await dialog.showMessageBox({
+          type: 'error',
+          title: $t('app.updater.failed-dialog.title'),
+          message: String(error),
+        })
+      }
+    } else {
+      setTimeout(() => {
+        autoUpdater.quitAndInstall()
+        call?.()
+      }, 500)
+    }
   })
 }
 

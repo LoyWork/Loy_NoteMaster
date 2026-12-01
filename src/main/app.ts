@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-var-requires */
-import { protocol, app, Menu, Tray, powerMonitor, dialog, OpenDialogOptions, screen, shell, BrowserWindow, Display, Rectangle } from 'electron'
+import { protocol, app, autoUpdater as electronAutoUpdater, Menu, Tray, powerMonitor, dialog, OpenDialogOptions, screen, shell, BrowserWindow, Display, Rectangle } from 'electron'
 import type TBrowserWindow from 'electron'
 import * as path from 'path'
 import * as os from 'os'
@@ -19,6 +19,7 @@ import { getProxyDispatcher, newProxyDispatcher } from './proxy-dispatcher'
 import config from './config'
 import { initProxy } from './proxy'
 import { initEnvs } from './envs'
+import { forkRelease } from './fork-release'
 import { buildAppUrl } from './url'
 import type { UrlMode } from './url'
 
@@ -36,6 +37,7 @@ const isMacos = os.platform() === 'darwin'
 
 let urlMode: UrlMode = 'scheme'
 let skipBeforeUnloadCheck = false
+let quittingForUpdate = false
 let macOpenFilePath = ''
 
 const trayEnabled = !(yargs.argv['disable-tray'])
@@ -271,6 +273,10 @@ const createWindow = () => {
   })
 
   win.on('close', e => {
+    if (quittingForUpdate) {
+      return
+    }
+
     e.preventDefault()
 
     saveWindowBounds()
@@ -521,6 +527,25 @@ registerAction('get-backend-port', () => backendPort)
 registerAction('get-dev-frontend-port', () => devFrontendPort)
 registerAction('open-in-browser', openInBrowser)
 registerAction('quit', quit)
+registerAction('prepare-update-install', async () => {
+  if (win) {
+    try {
+      await ensureDocumentSaved()
+    } catch {
+      return false
+    }
+    saveWindowBounds()
+  }
+  await killPtyProcesses()
+  return true
+})
+
+if (forkRelease && process.platform === 'win32') {
+  electronAutoUpdater.on('before-quit-for-update', () => {
+    quittingForUpdate = true
+    skipBeforeUnloadCheck = true
+  })
+}
 registerAction('show-open-dialog', showOpenDialog)
 registerAction('refresh-menus', refreshMenus)
 registerAction('get-proxy-dispatcher', getProxyDispatcher)
