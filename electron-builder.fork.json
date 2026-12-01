@@ -26,7 +26,10 @@
   "npmRebuild": false,
   "win": { "target": ["nsis", "zip"], "icon": "build/icon.ico" },
   "nsis": {
+    "oneClick": false,
     "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "runAfterFinish": false,
     "deleteAppDataOnUninstall": false
   },
   "publish": {
