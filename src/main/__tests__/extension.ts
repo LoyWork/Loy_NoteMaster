@@ -8,12 +8,16 @@ import { request } from 'undici'
 const mocks = vi.hoisted(() => ({
   configStore: new Map<string, any>(),
   extensionDir: '',
+  resourcesDir: '',
   getProxyDispatcher: vi.fn(),
 }))
 
 vi.mock('../constant', () => ({
   get USER_EXTENSION_DIR () {
     return mocks.extensionDir
+  },
+  get RESOURCES_DIR () {
+    return mocks.resourcesDir
   }
 }))
 
@@ -72,6 +76,7 @@ describe('main extension module', () => {
     vi.mocked(request).mockReset()
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'yn-extension-test-'))
     mocks.extensionDir = path.join(tempDir, 'extensions')
+    mocks.resourcesDir = path.join(tempDir, 'resources')
     mocks.configStore.clear()
     mocks.getProxyDispatcher.mockResolvedValue(undefined)
     await fs.ensureDir(mocks.extensionDir)
@@ -79,6 +84,38 @@ describe('main extension module', () => {
 
   afterEach(async () => {
     await fs.remove(tempDir)
+  })
+
+  test('installs and enables the bundled PDF Viewer once per profile', async () => {
+    const id = '@yank-note/extension-pdf-viewer'
+    const source = path.join(mocks.resourcesDir, 'bundled-extensions', 'pdf-viewer', 'package.json')
+    await fs.outputJson(source, { name: id, version: '1.2.2' })
+    const extension = await loadExtension()
+
+    extension.installBundledPdfViewer()
+    const installed = path.join(mocks.extensionDir, '@yank-note$extension-pdf-viewer', 'package.json')
+    await expect(fs.readJson(installed)).resolves.toEqual({ name: id, version: '1.2.2' })
+    await expect(extension.list()).resolves.toEqual([{ id, enabled: true, isDev: false }])
+
+    await extension.disable(id)
+    extension.installBundledPdfViewer()
+    await expect(extension.list()).resolves.toEqual([{ id, enabled: false, isDev: false }])
+
+    await extension.uninstall(id)
+    extension.installBundledPdfViewer()
+    await expect(extension.list()).resolves.toEqual([])
+  })
+
+  test('preserves an existing PDF Viewer installation and its disabled setting on upgrade', async () => {
+    const id = '@yank-note/extension-pdf-viewer'
+    const installed = path.join(mocks.extensionDir, '@yank-note$extension-pdf-viewer', 'package.json')
+    await fs.outputJson(installed, { name: id, version: '1.2.3' })
+    mocks.configStore.set('extensions', { [id]: { enabled: false } })
+    const extension = await loadExtension()
+
+    extension.installBundledPdfViewer()
+    await expect(fs.readJson(installed)).resolves.toEqual({ name: id, version: '1.2.3' })
+    await expect(extension.list()).resolves.toEqual([{ id, enabled: false, isDev: false }])
   })
 
   test('lists valid extension directories and prunes stale settings', async () => {

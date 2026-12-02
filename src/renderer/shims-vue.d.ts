@@ -49,3 +49,4 @@ declare interface Window {
 }
 
 declare const __APP_VERSION__: string
+declare const __YANK_NOTE_EXTENSION_API_VERSION__: string

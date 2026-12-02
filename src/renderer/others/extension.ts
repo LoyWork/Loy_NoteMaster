@@ -52,7 +52,7 @@ export function getCompatible (engines?: { 'yank-note': string }): ExtensionComp
     return { value: false, reason: 'Not yank note extension.' }
   }
 
-  const engineVersion = __APP_VERSION__
+  const engineVersion = __YANK_NOTE_EXTENSION_API_VERSION__
 
   const value = semver.satisfies(engineVersion, engines['yank-note'])
 

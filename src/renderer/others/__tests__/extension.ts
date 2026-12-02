@@ -67,10 +67,21 @@ vi.mock('@fe/core/hook', () => ({
   triggerHook: hookMocks.triggerHook,
 }))
 
-;(global as any).__APP_VERSION__ = '3.29.0'
+vi.stubGlobal('__APP_VERSION__', '1.0.3')
+vi.stubGlobal('__YANK_NOTE_EXTENSION_API_VERSION__', '3.29.0')
 
 beforeEach(() => {
   vi.clearAllMocks()
+})
+
+test('checks PDF Viewer against the upstream API version in fork releases', () => {
+  vi.stubGlobal('__YANK_NOTE_EXTENSION_API_VERSION__', '3.93.1')
+  try {
+    expect(extension.getCompatible({ 'yank-note': '^3.43.0' }).value).toBe(true)
+    expect(extension.getCompatible({ 'yank-note': '>=4.0.0' }).value).toBe(false)
+  } finally {
+    vi.stubGlobal('__YANK_NOTE_EXTENSION_API_VERSION__', '3.29.0')
+  }
 })
 
 test('readInfoFromJson', () => {

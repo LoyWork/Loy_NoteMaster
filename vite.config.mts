@@ -3,6 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import path from 'path'
 import fs from 'fs-extra'
+import packageMetadata from './package.json'
 
 // copy vs
 const vsDist = path.resolve(__dirname, 'src/renderer/public/vs')
@@ -18,7 +19,8 @@ export default defineConfig({
   plugins: [vue(), vueJsx()],
   root: 'src/renderer',
   define: {
-    __APP_VERSION__: JSON.stringify(process.env.npm_package_version)
+    __APP_VERSION__: JSON.stringify(packageMetadata.version),
+    __YANK_NOTE_EXTENSION_API_VERSION__: JSON.stringify(packageMetadata.yankNoteExtensionApiVersion),
   },
   server: {
     port: 8066,

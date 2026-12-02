@@ -19,6 +19,12 @@ for (const exe of [
 const plantuml = fs.readFileSync(path.join(unpacked, 'bin', 'plantuml.jar'))
 assert.equal(plantuml.subarray(0, 2).toString(), 'PK', 'PlantUML must be a JAR archive')
 
+const pdfViewerPath = path.join(unpacked, 'dist', 'main', 'resources', 'bundled-extensions', 'pdf-viewer')
+const pdfViewer = JSON.parse(fs.readFileSync(path.join(pdfViewerPath, 'package.json'), 'utf8'))
+assert.equal(pdfViewer.name, '@yank-note/extension-pdf-viewer')
+assert.ok(fs.statSync(path.join(pdfViewerPath, pdfViewer.main)).size > 0, 'PDF Viewer script is missing')
+assert.ok(fs.statSync(path.join(pdfViewerPath, pdfViewer.style)).size > 0, 'PDF Viewer style is missing')
+
 let output = ''
 const timer = setTimeout(() => { console.error('Terminal smoke check timed out'); process.exit(1) }, 15000)
 const terminal = pty.spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', 'echo NOTE_MASTER_PTY_OK'], {
@@ -30,7 +36,7 @@ terminal.onExit(({ exitCode }) => {
     clearTimeout(timer)
     assert.equal(exitCode, 0)
     assert.ok(output.includes('NOTE_MASTER_PTY_OK'), output)
-    console.log('Packaged terminal, search and converter runtimes verified')
+    console.log('Packaged terminal, search, converters and PDF Viewer verified')
     process.exit(0)
   }, 250)
 })

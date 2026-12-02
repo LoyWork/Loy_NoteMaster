@@ -3,7 +3,7 @@ import * as fs from 'fs-extra'
 import { request } from 'undici'
 import { unzip } from 'zlib'
 import tar from 'tar-stream'
-import { USER_EXTENSION_DIR } from './constant'
+import { RESOURCES_DIR, USER_EXTENSION_DIR } from './constant'
 import { getAction } from './action'
 import { Readable } from 'stream'
 import config from './config'
@@ -38,6 +38,31 @@ function changeExtensionConfig (id: string, val: { enabled: boolean }) {
   const extensions = config.get(configKey, {}) || {}
   extensions[id] = { ...extensions[id], ...val }
   config.set(configKey, extensions)
+}
+
+export function installBundledPdfViewer () {
+  const initializedKey = 'bundledPdfViewerInitialized'
+  if (config.get(initializedKey, false)) {
+    return
+  }
+
+  const id = '@yank-note/extension-pdf-viewer'
+  const destination = getExtensionPath(id)
+  if (!fs.existsSync(destination)) {
+    const source = path.join(RESOURCES_DIR, 'bundled-extensions', 'pdf-viewer')
+    const staging = fs.mkdtempSync(path.join(USER_EXTENSION_DIR, '.pdf-viewer-'))
+    try {
+      fs.copySync(source, staging)
+      fs.moveSync(staging, destination)
+    } finally {
+      fs.removeSync(staging)
+    }
+  }
+
+  if (config.get(configKey, {})?.[id]?.enabled === undefined) {
+    changeExtensionConfig(id, { enabled: true })
+  }
+  config.set(initializedKey, true)
 }
 
 export async function list () {

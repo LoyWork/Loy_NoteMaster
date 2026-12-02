@@ -1,6 +1,7 @@
 {
   "name": "yank.note",
   "version": "3.93.1",
+  "yankNoteExtensionApiVersion": "3.93.1",
   "description": "Yank Note: A highly extensible Markdown editor, designed for productivity.",
   "main": "dist/main/app.js",
   "license": "AGPL-3.0",

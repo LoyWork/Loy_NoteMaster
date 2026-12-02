@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   },
   createReadStream: vi.fn(),
   createWriteStream: vi.fn(),
+  installBundledPdfViewer: vi.fn(),
   ensureDirSync: vi.fn(),
   existsSync: vi.fn(),
   mkdirSync: vi.fn(),
@@ -33,6 +34,7 @@ vi.mock('fs-extra', () => ({
 vi.mock('../constant', () => mocks.constants)
 
 vi.mock('../updater', () => ({}))
+vi.mock('../extension', () => ({ installBundledPdfViewer: mocks.installBundledPdfViewer }))
 
 async function loadStartup () {
   vi.resetModules()
@@ -57,6 +59,7 @@ describe('main startup module', () => {
     expect(mocks.ensureDirSync).toHaveBeenCalledWith('/user/themes')
     expect(mocks.ensureDirSync).toHaveBeenCalledWith('/user/histories')
     expect(mocks.ensureDirSync).toHaveBeenCalledWith('/user/extensions')
+    expect(mocks.installBundledPdfViewer).toHaveBeenCalledOnce()
     expect(mocks.writeFileSync).toHaveBeenCalledWith(
       path.join('/user/themes', 'github.css'),
       Buffer.from('style')

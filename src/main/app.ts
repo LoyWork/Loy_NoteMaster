@@ -241,6 +241,7 @@ const createWindow = () => {
       webSecurity: false,
       nodeIntegration: true,
       contextIsolation: false,
+      plugins: true,
     },
     ...(!isMacos ? { icon: path.join(__dirname, './assets/icon.png') } : undefined)
   })
